@@ -2,3 +2,6 @@ Practica-1/logs/
 Practica-2/logs/
 *.log
 Teoria/
+Practica-3/experimentos/trabajo/
+Practica-3/experimentos/resultados*/pdf/
+Practica-3/aplicacionTSP/log/*.pdf
