@@ -84,7 +84,8 @@ def comparar(cands):
     nombres, m = matriz(cands)
     rangos = np.array([rankdata(fila) for fila in m])
     rmedio = rangos.mean(axis=0)
-    ganados = (rangos == 1).sum(axis=0)
+    # Un empate en el primer puesto cuenta como bloque ganado para todas las empatadas
+    ganados = (m == m.min(axis=1, keepdims=True)).sum(axis=0)
     g = int(np.argmin(rmedio))
     res = {"nombres": nombres, "rango_medio": rmedio.round(3).tolist(),
            "bloques_ganados": ganados.tolist(), "ganador": nombres[g]}

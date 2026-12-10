@@ -320,8 +320,8 @@ B("**Actualización global**: al final de cada iteración solo la mejor hormiga 
   "feromona en sus arcos, con evaporación ρ = 0,1.")
 
 H("2.3. Sistema de Hormigas Max-Min (SHMM)", 2)
-B("Solo el mejor recorrido (global o de la iteración) aporta feromona, y la feromona de cada arco se limita al "
-  "intervalo [τmin, τmax]. El límite inferior se calcula a partir de Pbest = 0,05 y evita que un arco llegue a "
+B("Solo el mejor recorrido (global o de la iteración) aporta feromona, con evaporación ρ = 0,1 y sin "
+  "actualización local, y la feromona de cada arco se limita al intervalo [τmin, τmax]. El límite inferior se calcula a partir de Pbest = 0,05 y evita que un arco llegue a "
   "tener probabilidad nula.")
 B("Toda la matriz se inicializa con la feromona máxima, lo que fuerza una gran exploración al principio.")
 B("**Reinicialización**: si la búsqueda se estanca (5 % de las iteraciones sin mejora, es decir, 500 "
@@ -356,7 +356,8 @@ param = [
     ("Tamaño de la población", "10 hormigas", "SCH, SHMM, SHMP"),
     ("α / β", "(1,1), (2,1), (1,2)", "SCH, SHMM, SHMP"),
     ("q₀", "0,95", "SCH"),
-    ("Actualización global / local de feromona", "0,1 / 0,1", "SCH (global); SCH, SHMM, SHMP (local)"),
+    ("Actualización global de feromona (evaporación)", "0,1", "SCH, SHMM, SHMP"),
+    ("Actualización local de feromona", "0,1", "SCH"),
     ("Feromona inicial", "100", "SCH, SHMP"),
     ("Hormiga que aporta feromona", "mejor global", "SCH, SHMM"),
     ("% de iteraciones inicial para usar mejor global", "0,08", "SCH, SHMM"),
@@ -371,7 +372,9 @@ param = [
     ("Pbest", "0,05", "SHMM"),
 ]
 tabla(["Parámetro", "Valor", "Algoritmos"], [list(x) for x in param], [7, 4.2, 5.2], tam=8.5,
-      alinear_izq=(0, 2), pie_txt="Tabla 2. Parámetros de las ejecuciones.")
+      alinear_izq=(0, 2), pie_txt="Tabla 2. Parámetros de las ejecuciones. La columna «Algoritmos» se ha "
+      "comprobado en el código de TSP.jar: el manual indica que la actualización local afecta también a SHMM y "
+      "SHMP, pero solo la usa SCH; SHMM y SHMP usan el parámetro de actualización global como tasa de evaporación.")
 P("Combinando los valores pendientes se obtienen **22 configuraciones**: 3 de SCH (α, β), 6 de SHMP (α, β × "
   "reinicialización), 12 de SHMM (α, β × reinicialización × suavizado) y 1 de Lin-Kernighan. Con 4 instancias y "
   "3 semillas, se han realizado **264 ejecuciones**. Cada algoritmo se ejecuta solo con los parámetros que le "
@@ -396,11 +399,14 @@ P("La calidad se mide con la desviación respecto al óptimo, Desv = 100·(coste
   "Práctica 2, y dado que las desviaciones tienen escalas muy distintas según la instancia (del ~1 % en PR144 "
   "a más del 1.000 % en U1060), no se promedian directamente para decidir. Cada combinación instancia × semilla "
   "forma un **bloque** (4 × 3 = 12 bloques); dentro de cada bloque se ordenan las configuraciones por coste y "
-  "gana la de **menor rango medio**.")
+  "gana la de **menor rango medio**. Si dos configuraciones obtienen exactamente el mismo coste en un bloque, "
+  "reciben la media de los puestos que ocupan (por ejemplo, 1,5 si empatan en el primero).")
 P("Significación: cuando se comparan 3 o más configuraciones se aplica el **test de Friedman** sobre los 12 "
   "bloques (α = 0,05), y para comparar el ganador con cada rival el **test de Wilcoxon emparejado con corrección "
   "de Holm**. Para estudiar el efecto de un parámetro aislado (reinicialización, suavizado) se emparejan las "
   "configuraciones que solo difieren en ese parámetro, con la misma semilla e instancia, y se aplica Wilcoxon.")
+P("En las comparaciones de Wilcoxon, «mejor en X/12 bloques» solo cuenta victorias estrictas; los bloques "
+  "empatados se descartan.")
 
 # ============================================================ 4. RESULTADOS
 H("4. Resultados", 1)
@@ -453,7 +459,9 @@ def tabla_fase(alg, clave, num, titulo):
     tabla(["Configuración", "CH130", "PR144", "A280", "U1060", "Rango medio", "Bloques ganados"], filas,
           [5.6, 1.6, 1.6, 1.6, 1.6, 1.8, 1.9], tam=8.5, negritas=neg,
           pie_txt=f"Tabla {num}. {titulo} Desviación media (%) por instancia, rango medio (menor es mejor) y "
-                  f"bloques ganados. En negrita, el ganador y la mejor desviación de cada instancia.{fr}")
+                  f"bloques ganados (un empate en el primer puesto cuenta para todas las empatadas, por lo que la "
+                  f"columna puede sumar más de 12). En negrita, el ganador y la mejor desviación de cada "
+                  f"instancia.{fr}")
 
 
 def frase_wilcoxon(clave, alg=None):
@@ -727,11 +735,12 @@ P("**Desviaciones.** Igual que en las Prácticas 1 y 2, la desviación de todos 
   "aunque en esta práctica el efecto es mucho menor. Las instancias de tamaño parecido (CH130, PR144 y A280) "
   "se diferencian más por su distribución espacial que por su tamaño: PR144, con ciudades agrupadas en "
   "bloques, es la más fácil para las hormigas (2,1 %) y la más difícil para Lin-Kernighan (18,8 %).")
+dt = lambda k, i: 100 * R[k][i]["desv_tip"] / OPT[i]  # desviación típica en puntos porcentuales
 P("**Robustez.** La variabilidad entre semillas es pequeña en las mejores configuraciones. Por ejemplo, la "
-  f"desviación típica del coste de SHMM es de {es(sh['ch130']['desv_tip'], 1)} en CH130 y "
-  f"{es(sh['a280']['desv_tip'], 1)} en A280, alrededor del 2–3 % del coste medio. Las configuraciones con "
-  "α = 2 o β = 1 son menos estables (por ejemplo, SHMM α = 2, β = 1 sin reinicialización llega a una desviación "
-  "típica de 1.733 en CH130).")
+  f"desviación típica de SHMM es de {es(dt(keys4['SHMM'], 'ch130'), 2)} puntos porcentuales en CH130 y "
+  f"{es(dt(keys4['SHMM'], 'a280'), 2)} en A280. Las configuraciones con α = 2 o β = 1 son menos estables: por "
+  f"ejemplo, SHMM con α = 2, β = 1, sin reinicialización ni suavizado, llega a "
+  f"{es(dt('SHMM|a2b1_RF_SF', 'ch130'), 2)} puntos en CH130.")
 
 # ============================================================ 7. MEJOR SOLUCIÓN
 H("7. Análisis de la mejor solución obtenida", 1)
